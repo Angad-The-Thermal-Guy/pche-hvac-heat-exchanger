@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this design study, please cite it."
+title: "Printed-circuit heat exchanger for HVAC heat recovery: analytical sizing and parametric CAD"
+authors:
+  - given-names: "Angad"
+    family-names: "REPLACE-WITH-SURNAME"
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/REPLACE-USER/pche-hvac-heat-exchanger"

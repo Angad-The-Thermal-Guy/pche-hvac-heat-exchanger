@@ -1,0 +1,54 @@
+{
+  "status": "ANALYTICAL PREDICTIONS ONLY - registered before any CFD run; not validated",
+  "operating_point": {
+    "Q_W": 5000.0,
+    "T_hot_in": 60.0,
+    "T_hot_out": 40.0,
+    "T_cold_in": 30.0,
+    "T_cold_out": 50.0
+  },
+  "fluid_constant_properties_45C": {
+    "rho": 990.0,
+    "mu": 0.000596,
+    "k": 0.637,
+    "cp": 4180.0
+  },
+  "geometry_mm": {
+    "d_mm": 1.5,
+    "pitch_mm": 2.0,
+    "t_plate_mm": 1.2,
+    "length_mm": 600.0,
+    "n_ch": 20,
+    "n_side": 14
+  },
+  "predictions": {
+    "mass_flow_per_side_kg_s": 0.05980861244019139,
+    "channel_velocity_m_s": 0.24419012497864703,
+    "Reynolds": 371.7581492324683,
+    "hydraulic_diameter_mm": 0.9165232055274859,
+    "fanning_f_Re_fully_developed": 15.767,
+    "Nu_fully_developed_wall_T": 3.0,
+    "Nu_fully_developed_heat_flux": 4.089,
+    "h_W_m2K": 2085.053589996299,
+    "U_W_m2K": 984.0050572272037,
+    "UA_W_K": 513.4938626295312,
+    "NTU": 2.053975450518125,
+    "effectiveness": 0.6725579441608334,
+    "Q_rated_W": 5044.18458120625,
+    "T_hot_out_C": 39.823261675175004,
+    "T_cold_out_C": 50.176738324824996,
+    "channel_pressure_drop_kPa_each_side": 3.278066350773371,
+    "thermal_entry_length_mm": 66.62804590227637
+  },
+  "prediction_band": {
+    "Q_rated_W_min_excluding_fouling": 4568.064188172106,
+    "Q_rated_W_max_excluding_fouling": 5496.613699096228,
+    "note": "band spans the Nu, flat-side-area and wall-path sensitivity cases; see docs/design-review.md"
+  },
+  "what_to_compare_in_cfd": [
+    "channel-mean Nu and f.Re versus fully developed values (CFD should show a developing-flow benefit near the inlet)",
+    "bulk outlet temperatures and rated duty versus the prediction and the sensitivity band",
+    "channel pressure drop (exclude header and manifold losses, which this model does not include)",
+    "equivalent Nu or effective flat-side area that closes the energy balance"
+  ]
+}

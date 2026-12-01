@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCHE sizing explorer - 5 kW HVAC heat-recovery printed-circuit heat exchanger</title>
+<meta name="description" content="Interactive analytical rating of a 5 kW water-to-water printed-circuit heat exchanger: move the sliders, see duty margin and pressure drop.">
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+<style>
+  :root { --bg:#f7f8fa; --fg:#1b2330; --mut:#5b6678; --card:#fff; --line:#dde2ea; --hot:#d6382f; --cold:#2563c9; --ok:#2f8f4e; --bad:#c0392b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--fg); background:var(--bg); }
+  header { padding:28px 20px 8px; max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  header p { margin:0; color:var(--mut); max-width:75ch; }
+  main { max-width:1100px; margin:0 auto; padding:16px 20px 48px; display:grid; gap:18px; grid-template-columns: 1fr 1fr; }
+  @media (max-width:860px){ main { grid-template-columns:1fr; } }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  section.wide { grid-column:1 / -1; }
+  h2 { margin:0 0 10px; font-size:16px; }
+  .row { display:grid; grid-template-columns: 150px 1fr 70px; gap:10px; align-items:center; margin:6px 0; }
+  .row label { color:var(--mut); font-size:13px; }
+  .row output { font-variant-numeric: tabular-nums; text-align:right; font-size:13px; }
+  input[type=range] { width:100%; }
+  .verdict { font-size:20px; font-weight:700; padding:10px 14px; border-radius:8px; margin-bottom:10px; }
+  .verdict.ok { background:#e6f4ea; color:var(--ok); } .verdict.bad { background:#fdecea; color:var(--bad); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td { padding:4px 6px; border-bottom:1px solid var(--line); } td:last-child { text-align:right; font-variant-numeric: tabular-nums; }
+  .small { color:var(--mut); font-size:12.5px; }
+  model-viewer { width:100%; height:340px; background:linear-gradient(#eef2f8,#fff); border-radius:8px; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; }
+  svg text { font-size:11px; fill:#445; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PCHE sizing explorer</h1>
+  <p>A browser port of the analytical model in <code>src/pche/sizing.py</code> (laminar, fully developed, constant-property water).
+     It is a first-pass sizing tool and has <strong>not</strong> been validated against CFD or test data.</p>
+</header>
+<main>
+  <section>
+    <h2>Geometry and assumptions</h2>
+    <div id="controls"></div>
+    <p class="small">Plate thickness is set independently of diameter. Hot and cold streams use the same channel count.</p>
+    <button id="reset">Reset to design point</button>
+  </section>
+
+  <section>
+    <h2>Result</h2>
+    <div id="verdict" class="verdict"></div>
+    <table id="results"></table>
+    <p class="small" id="note"></p>
+  </section>
+
+  <section class="wide">
+    <h2>Rated duty versus channel length (current geometry)</h2>
+    <svg id="plot" viewBox="0 0 900 220" width="100%" role="img" aria-label="Rated duty versus channel length"></svg>
+  </section>
+
+  <section class="wide">
+    <h2>The 3D model</h2>
+    <model-viewer src="../cad/glb/pche_hvac_5kw.glb" camera-controls auto-rotate shadow-intensity="0.6" exposure="1.1"
+                  alt="34-body parametric printed-circuit heat exchanger model" camera-orbit="35deg 70deg auto"></model-viewer>
+    <p class="small">Drag to orbit. Red: hot plates. Blue: cold plates. Orange and teal: header caps and nozzles. Exported from the CadQuery rebuild, which matches the SolidCraft model volume to 1e-15.</p>
+  </section>
+</main>
+
+<script src="pche.js"></script>
+<script>
+(function () {
+  const D = PCHE.defaults;
+  const specs = [
+    ["d_mm", "Channel dia. d (mm)", 0.8, 2.5, 0.05, 1.5, "geom"],
+    ["t_plate_mm", "Plate thickness (mm)", 0.8, 3.0, 0.05, 1.2, "geom"],
+    ["length_mm", "Channel length L (mm)", 200, 1200, 10, 600, "geom"],
+    ["n_ch", "Channels per plate", 5, 40, 1, 20, "geom"],
+    ["n_side", "Plates per stream", 4, 30, 1, 14, "geom"],
+    ["Nu", "Nusselt number", 2.0, 4.5, 0.05, 3.0, "assume"],
+    ["flat_fraction", "Flat-side area share", 0, 1, 0.05, 0.5, "assume"],
+    ["R_foul", "Fouling per side (1e-5 m2K/W)", 0, 20, 1, 0, "assume"],
+  ];
+  const state = {};
+  const ctl = document.getElementById("controls");
+  specs.forEach(([key, label, min, max, step, val]) => {
+    state[key] = val;
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = `<label for="${key}">${label}</label><input id="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${val}"><output id="o_${key}">${val}</output>`;
+    ctl.appendChild(row);
+    row.querySelector("input").addEventListener("input", e => { state[key] = parseFloat(e.target.value); update(); });
+  });
+
+  function compute(over) {
+    const g = Object.assign({}, D.geom, { d_mm: state.d_mm, t_plate_mm: state.t_plate_mm, length_mm: state.length_mm, n_ch: state.n_ch, n_side: state.n_side }, over || {});
+    const a = Object.assign({}, D.assume, { Nu: state.Nu, flat_fraction: state.flat_fraction, R_foul: state.R_foul * 1e-5 });
+    return PCHE.rate(D.duty, D.fluid, g, a);
+  }
+  const f = (x, n) => x.toFixed(n);
+
+  function update() {
+    specs.forEach(([key]) => { document.getElementById("o_" + key).textContent = state[key]; });
+    const r = compute();
+    const ok = r.marginQ >= 0;
+    const v = document.getElementById("verdict");
+    v.className = "verdict " + (ok ? "ok" : "bad");
+    v.textContent = (ok ? "Meets 5 kW duty: " : "Short of 5 kW duty: ") + f(r.Q / 1e3, 2) + " kW (" + (r.marginQ >= 0 ? "+" : "") + f(r.marginQ, 1) + " %)";
+    const rows = [
+      ["Channels per stream", r.N], ["Hydraulic diameter", f(r.Dh_mm, 3) + " mm"], ["Velocity", f(r.V, 3) + " m/s"],
+      ["Reynolds number", f(r.Re, 0)], ["h (both sides)", f(r.h, 0) + " W/m2K"], ["Overall U", f(r.U, 0) + " W/m2K"],
+      ["UA", f(r.UA, 1) + " W/K (need " + f(r.UAreq, 1) + ")"], ["NTU / effectiveness", f(r.NTU, 3) + " / " + f(r.eps, 4)],
+      ["Outlet temps (hot / cold)", f(r.Thot_out, 2) + " / " + f(r.Tcold_out, 2) + " C"],
+      ["Channel pressure drop / side", f(r.dp_hot / 1e3, 2) + " kPa"],
+      ["Thermal entry length", f(r.entry_mm, 0) + " mm (" + f(100 * r.entry_mm / state.length_mm, 0) + " % of L)"],
+      ["Plate stack height", f(2 * state.n_side * state.t_plate_mm, 1) + " mm"],
+    ];
+    document.getElementById("results").innerHTML = rows.map(x => `<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("");
+    document.getElementById("note").textContent = r.Re > 2000 ? "Re above 2000: the laminar correlations no longer apply." : "";
+    plot();
+  }
+
+  function plot() {
+    const svg = document.getElementById("plot"), W = 900, H = 220, m = { l: 55, r: 15, t: 12, b: 32 };
+    const Ls = []; for (let L = 200; L <= 1200; L += 20) Ls.push(L);
+    const Qs = Ls.map(L => compute({ length_mm: L }).Q / 1e3);
+    const ymin = Math.min(3, ...Qs) - 0.2, ymax = Math.max(6, ...Qs) + 0.2;
+    const x = L => m.l + (L - 200) / 1000 * (W - m.l - m.r), y = q => H - m.b - (q - ymin) / (ymax - ymin) * (H - m.t - m.b);
+    let s = "";
+    for (let q = Math.ceil(ymin); q <= ymax; q++) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(q)}" y2="${y(q)}" stroke="#e5e8ee"/><text x="${m.l - 8}" y="${y(q) + 4}" text-anchor="end">${q} kW</text>`;
+    for (let L = 200; L <= 1200; L += 200) s += `<text x="${x(L)}" y="${H - 10}" text-anchor="${L === 1200 ? "end" : "middle"}">${L} mm</text>`;
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(5)}" y2="${y(5)}" stroke="#222" stroke-dasharray="5 4"/><text x="${W - m.r}" y="${y(5) - 5}" text-anchor="end">duty 5 kW</text>`;
+    s += `<polyline fill="none" stroke="#2563c9" stroke-width="2.5" points="${Ls.map((L, i) => x(L) + "," + y(Qs[i])).join(" ")}"/>`;
+    const cur = compute().Q / 1e3;
+    s += `<circle cx="${x(state.length_mm)}" cy="${y(cur)}" r="5" fill="#d6382f"/>`;
+    svg.innerHTML = s;
+  }
+
+  document.getElementById("reset").addEventListener("click", () => {
+    specs.forEach(([key, , , , , val]) => { state[key] = val; document.getElementById(key).value = val; });
+    update();
+  });
+  update();
+})();
+</script>
+</body>
+</html>

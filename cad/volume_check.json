@@ -1,0 +1,31 @@
+{
+  "parameters_mm": {
+    "d": 1.5,
+    "pitch": 2.0,
+    "tp": 1.2,
+    "L": 600.0,
+    "W": 60.0,
+    "n_ch": 20,
+    "n_side": 14,
+    "e": 30.0,
+    "wh": 8.0,
+    "hp": 0.6,
+    "tcap": 3.0,
+    "hd": 15.0,
+    "nz_od": 21.3,
+    "nz_id": 16.1,
+    "nz_len": 25.0
+  },
+  "bodies": 34,
+  "volume_mm3": {
+    "analytic_closed_form": 1199396.706310519,
+    "cadquery_opencascade": 1199396.7063105218,
+    "solidcraft_v0_49_0": 1199396.7063105183
+  },
+  "relative_difference": {
+    "cadquery_vs_analytic": 2.220446049250313e-15,
+    "solidcraft_vs_analytic": -5.551115123125783e-16
+  },
+  "core_volume_mm3_analytic": 1136843.5195239764,
+  "mass_kg_316L_at_7990": 9.583179683421047
+}

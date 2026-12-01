@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+.venv/
+.DS_Store
+# large or generated files you may add later
+*.cas.h5
+*.dat.h5
+*.msh
